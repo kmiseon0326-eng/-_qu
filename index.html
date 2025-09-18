@@ -1,0 +1,186 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Infinitives Quiz</title>
+  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: linear-gradient(to bottom right, #a7c7e7, #ffb3c6);
+      font-family: 'Comic Neue', cursive;
+    }
+    #quiz-container {
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+      border-radius: 1rem;
+    }
+    #answer {
+      transition: all 0.3s ease;
+    }
+    #answer:focus {
+      border-color: #ff6b6b;
+      box-shadow: 0 0 8px rgba(255, 107, 107, 0.5);
+    }
+    #submit-btn, #next-btn {
+      transition: transform 0.2s ease;
+    }
+    #submit-btn:hover, #next-btn:hover:not(:disabled) {
+      transform: scale(1.05);
+    }
+    #feedback span {
+      font-size: 1.25rem;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+  <div id="quiz-container" class="bg-white p-8 rounded-2xl w-full max-w-lg m-4">
+    <h1 class="text-3xl font-bold mb-6 text-center text-gray-800">Infinitives Quiz ✨</h1>
+    <div id="question" class="mb-6 text-xl"></div>
+    <input id="answer" type="text" class="w-full p-3 mb-6 border-2 border-gray-200 rounded-lg shadow-sm focus:outline-none" placeholder="Type your answer here">
+    <div id="feedback" class="mb-6"></div>
+    <div class="flex justify-between gap-4">
+      <button id="submit-btn" class="bg-coral-500 text-white px-6 py-3 rounded-full hover:bg-coral-600 flex items-center gap-2">
+        Submit 🚀
+      </button>
+      <button id="next-btn" class="bg-coral-500 text-white px-6 py-3 rounded-full hover:bg-coral-600 flex items-center gap-2" disabled>
+        Next 🔄
+      </button>
+    </div>
+    <div id="score" class="mt-6 text-center text-xl font-bold hidden"></div>
+  </div>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'coral-500': '#ff6b6b',
+            'coral-600': '#ff4d4d',
+          }
+        }
+      }
+    }
+
+    const questions = [
+      { question: "I promise ______ (call) you tonight.", answer: "to call" },
+      { question: "Let me ______ (introduce) my friend to you.", answer: "introduce" },
+      { question: "I have a lot of homework ______ (do).", answer: "to do" },
+      { question: "She planned ______ (travel) to Europe.", answer: "to travel" },
+      { question: "My dad made me ______ (wash) his car.", answer: "wash" },
+      { question: "He needs water ______ (drink).", answer: "to drink" },
+      { question: "We decided ______ (eat) pizza for dinner.", answer: "to eat" },
+      { question: "I heard someone ______ (shout) my name.", answer: "shout" },
+      { question: "This book is easy ______ (understand).", answer: "to understand" },
+      { question: "I want ______ (learn) how to swim.", answer: "to learn" },
+      { question: "The teacher had us ______ (work) in groups.", answer: "work" },
+      { question: "I watched a bird ______ (fly) in the sky.", answer: "fly" },
+      { question: "She hopes ______ (become) a doctor.", answer: "to become" },
+      { question: "It is time ______ (go) to bed.", answer: "to go" },
+      { question: "He learned ______ (ride) a bike last year.", answer: "to ride" },
+      { question: "Don't let the baby ______ (play) with that.", answer: "play" },
+      { question: "I am so happy ______ (meet) you.", answer: "to meet" },
+      { question: "I saw my brother ______ (cross) the street.", answer: "cross" },
+      { question: "We need ______ (finish) our project.", answer: "to finish" },
+      { question: "I wish ______ (see) a rainbow.", answer: "to see" }
+    ];
+
+    let currentQuestion = 0;
+    let score = 0;
+
+    const questionEl = document.getElementById('question');
+    const answerEl = document.getElementById('answer');
+    const feedbackEl = document.getElementById('feedback');
+    const submitBtn = document.getElementById('submit-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const scoreEl = document.getElementById('score');
+
+    function loadQuestion() {
+      questionEl.innerHTML = `<span class="font-bold">${currentQuestion + 1}. </span>${questions[currentQuestion].question}`;
+      answerEl.value = '';
+      feedbackEl.innerHTML = '';
+      submitBtn.classList.remove('hidden');
+      nextBtn.disabled = true;
+      answerEl.focus();
+    }
+
+    function checkAnswer() {
+      const userAnswer = answerEl.value.trim().toLowerCase();
+      const correctAnswer = questions[currentQuestion].answer.toLowerCase();
+      if (userAnswer === correctAnswer) {
+        feedbackEl.innerHTML = '<span class="text-green-600">Correct! 😊</span>';
+        score++;
+      } else {
+        feedbackEl.innerHTML = `<span class="text-red-600">Wrong. The correct answer is "${questions[currentQuestion].answer}". ❌</span>`;
+      }
+      submitBtn.classList.add('hidden');
+      nextBtn.disabled = false;
+    }
+
+    function nextQuestion() {
+      currentQuestion++;
+      if (currentQuestion < questions.length) {
+        loadQuestion();
+      } else {
+        questionEl.innerHTML = '';
+        answerEl.classList.add('hidden');
+        feedbackEl.innerHTML = '';
+        submitBtn.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        scoreEl.innerHTML = `You got ${score} out of ${questions.length} questions correct! 🎉`;
+        scoreEl.classList.remove('hidden');
+      }
+    }
+
+    submitBtn.addEventListener('click', checkAnswer);
+    nextBtn.addEventListener('click', nextQuestion);
+    answerEl.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        checkAnswer();
+      }
+    });
+
+    loadQuestion();
+  </script>
+</body>
+</html>
